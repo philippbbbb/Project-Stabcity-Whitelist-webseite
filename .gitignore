@@ -1,0 +1,8 @@
+.admin_password
+.env
+whitelist.db
+whitelist.db-shm
+whitelist.db-wal
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d14">
+  <title>Project Stabcity — Whitelist Bewerbung</title>
+  <link rel="icon" type="image/png" href="/profile.png">
+  <link rel="apple-touch-icon" href="/profile.png">
+  <meta property="og:image" content="/profile.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="noise"></div>
+  <nav>
+    <a class="brand" href="/" aria-label="Project Stabcity Startseite">
+      <span class="brand-mark">S</span>
+      <span>PROJECT STABCITY</span>
+    </a>
+    <div class="nav-right">
+      <span class="status-pill" id="serverPill"><i></i><span>Server prüfen</span></span>
+      <a class="discord-link" href="https://discord.gg/TFUhHQXQE" target="_blank" rel="noopener noreferrer" id="discordLink">Discord beitreten</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Project Stabcity Minecraft Netzwerk</p>
+        <h1>Dein Platz in der <span>Stadt.</span></h1>
+        <p class="hero-copy">Bewirb dich für die Whitelist und werde Teil unserer Community. Jede Bewerbung wird persönlich geprüft.</p>
+      </div>
+      <div class="server-card">
+        <div class="server-card-top">
+          <span>SERVER STATUS</span>
+          <b id="statusDot" class="offline">Offline</b>
+        </div>
+        <strong id="serverAddress">mc.example.com:25565</strong>
+        <button type="button" id="copyAddress">IP kopieren</button>
+      </div>
+    </section>
+
+    <section class="application-grid">
+      <aside>
+        <p class="section-number">01 / BEWERBUNG</p>
+        <h2>Vor der<br>Bewerbung</h2>
+        <div class="requirements">
+          <div><b>01</b><p>Du kennst die Serverregeln und hältst dich daran.</p></div>
+          <div><b>02</b><p>Dein Minecraft- und Discord-Name ist korrekt.</p></div>
+          <div><b>03</b><p>Du antwortest freundlich und ehrlich auf Fragen.</p></div>
+        </div>
+        <p class="hint">Die Prüfung dauert in der Regel 24–48 Stunden.</p>
+      </aside>
+
+      <form id="applicationForm">
+        <p class="section-number">DEINE DATEN</p>
+        <div class="field-row">
+          <label>
+            Minecraft-Name
+            <input name="minecraftName" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" placeholder="Spielername">
+          </label>
+          <label>
+            Discord-Name
+            <input name="discordName" required maxlength="64" placeholder="name#0000 oder @name">
+          </label>
+        </div>
+        <label>
+          Spielweise
+          <select name="playstyle">
+            <option value="Bauen">Bauen &amp; Kreativität</option>
+            <option value="Roleplay">Roleplay</option>
+            <option value="Bergbau">Bergbau &amp; Technik</option>
+            <option value="Alles">Mixed / Alles</option>
+          </select>
+        </label>
+        <label>
+          <textarea name="reason" required minlength="20" rows="6"></textarea>
+        </label>
+        <label class="check">
+          <input type="checkbox" name="rulesAccepted" required>
+          <span>Ich habe die Serverregeln gelesen und werde sie einhalten.</span>
+        </label>
+        <button class="submit" type="submit">Bewerbung abschicken <span>↗</span></button>
+        <p id="formMessage" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    <span>PROJECT STABCITY © 2026</span>
+    <button type="button" id="adminOpen" class="admin-footer-button">Admin</button>
+  </footer>
+
+  <dialog id="adminDialog" class="admin-dialog">
+    <button type="button" id="adminClose" class="admin-close" aria-label="Admin-Bereich schließen">×</button>
+    <main id="loginView" class="admin-login">
+      <form id="loginForm">
+        <p class="section-number">ADMIN BEREICH</p>
+        <h1>Login</h1>
+        <label>Admin-Passwort
+          <input type="password" name="password" required autofocus>
+        </label>
+        <button class="submit" type="submit">Anmelden <span>↗</span></button>
+        <p id="loginMessage"></p>
+      </form>
+      <form id="setupForm" hidden>
+        <p class="section-number">ERSTEINRICHTUNG</p>
+        <h1>Passwort erstellen</h1>
+        <p class="admin-setup-copy">Die Projektleitung legt hier das persönliche Admin-Passwort fest. Mindestens 12 Zeichen.</p>
+        <label>Neues Passwort
+          <input type="password" name="password" minlength="12" required autofocus>
+        </label>
+        <label>Passwort bestätigen
+          <input type="password" name="confirmation" minlength="12" required>
+        </label>
+        <button class="submit" type="submit">Passwort einrichten <span>↗</span></button>
+        <p id="setupMessage"></p>
+      </form>
+    </main>
+    <main id="adminView" hidden>
+      <header class="admin-header">
+        <div><p class="section-number">WHITELIST</p><h1>Bewerbungen</h1></div>
+        <button id="refreshAdmin" type="button">Aktualisieren</button>
+      </header>
+      <section id="applicationList" class="admin-list"></section>
+    </main>
+  </dialog>
+  <script src="/app.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>
