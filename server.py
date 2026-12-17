@@ -37,8 +37,18 @@ load_env_file()
 STATIC_DIR = BASE_DIR / "static"
 DB_PATH = Path(os.getenv("WHITELIST_DB", BASE_DIR / "whitelist.db"))
 ADMIN_PASSWORD = os.getenv("WHITELIST_ADMIN_PASSWORD") or os.getenv("ADMIN_PASSWORD")
-BOT_API_URL = os.getenv("WHITELIST_BOT_API_URL") or os.getenv("DASHBOARD_API_URL", "").rstrip("/")
-BOT_API_SECRET = os.getenv("WHITELIST_BOT_API_SECRET") or os.getenv("DASHBOARD_API_SECRET", "")
+BOT_API_URL = (
+    os.getenv("WHITELIST_BOT_API_URL")
+    or os.getenv("DASHBOARD_API_URL")
+    or os.getenv("BOT_API_URL")
+    or ""
+).rstrip("/")
+BOT_API_SECRET = (
+    os.getenv("WHITELIST_BOT_API_SECRET")
+    or os.getenv("DASHBOARD_API_SECRET")
+    or os.getenv("BOT_API_SECRET")
+    or ""
+)
 MINECRAFT_HOST = os.getenv("MINECRAFT_HOST", "mc.example.com")
 MINECRAFT_PORT = int(os.getenv("MINECRAFT_PORT", "25565"))
 RCON_HOST = os.getenv("RCON_HOST", MINECRAFT_HOST)
@@ -246,12 +256,20 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(401, {"error": "Nicht angemeldet."})
                 return
             try:
-                result = bot_request(
-                    "/whitelist/admin/applications",
-                    admin_password=ADMIN_PASSWORD,
-                )
+                try:
+                    result = bot_request(
+                        "/whitelist/admin/applications",
+                        admin_password=ADMIN_PASSWORD,
+                    )
+                except urllib.error.HTTPError as error:
+                    if error.code != 404:
+                        raise
+                    dashboard = bot_request("/dashboard/state")
+                    result = {
+                        "applications": dashboard.get("whitelist_applications", [])
+                    }
                 self.send_json(200, result["applications"])
-            except (OSError, urllib.error.URLError, RuntimeError, json.JSONDecodeError) as error:
+            except (OSError, urllib.error.URLError, RuntimeError, json.JSONDecodeError, urllib.error.HTTPError) as error:
                 self.send_json(502, {"error": f"Bot-Verbindung fehlgeschlagen: {error}"})
         elif path == "/api/admin/dashboard":
             if not self.require_admin():
