@@ -251,6 +251,29 @@ class Handler(BaseHTTPRequestHandler):
                 "csrf": session["csrf"] if session else None,
                 "setupRequired": not bool(ADMIN_PASSWORD),
             })
+        elif path == "/api/admin/connection":
+            if not self.require_admin():
+                self.send_json(401, {"error": "Nicht angemeldet."})
+                return
+            if not BOT_API_URL:
+                self.send_json(200, {"configured": False, "target": None})
+                return
+            try:
+                request = urllib.request.Request(
+                    BOT_API_URL + "/health",
+                    headers={"Accept": "application/json"},
+                )
+                with urllib.request.urlopen(request, timeout=15) as response:
+                    health_status = response.status
+            except urllib.error.HTTPError as error:
+                health_status = error.code
+            except (OSError, urllib.error.URLError):
+                health_status = None
+            self.send_json(200, {
+                "configured": True,
+                "target": BOT_API_URL,
+                "health_status": health_status,
+            })
         elif path == "/api/admin/applications":
             if not self.require_admin():
                 self.send_json(401, {"error": "Nicht angemeldet."})

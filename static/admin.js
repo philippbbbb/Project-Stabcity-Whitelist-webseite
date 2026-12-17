@@ -194,6 +194,15 @@ document.querySelector("#settingsForm").addEventListener("submit", async (event)
 async function loadDashboard() {
   const stats = document.querySelector("#dashboardStats");
   try {
+    const connectionResponse = await fetch("/api/admin/connection");
+    const connection = await connectionResponse.json();
+    if (connectionResponse.ok && connection.configured) {
+      stats.dataset.botTarget = connection.target;
+      stats.title = `Bot: ${connection.target} — /health ${connection.health_status ?? "nicht erreichbar"}`;
+    }
+  } catch (error) {
+  }
+  try {
     const response = await fetch("/api/admin/dashboard");
     const data = await response.json();
     if (!response.ok) {
