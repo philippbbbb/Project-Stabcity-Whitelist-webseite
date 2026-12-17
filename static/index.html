@@ -42,14 +42,14 @@
 
     <section class="application-grid">
       <aside>
-        <p class="section-number">01 / BEWERBUNG</p>
-        <h2>Vor der<br>Bewerbung</h2>
+        <p class="section-number">01 / VOR DER WHITELIST</p>
+        <h2>Deine<br>Bewerbung</h2>
         <div class="requirements">
           <div><b>01</b><p>Du kennst die Serverregeln und hältst dich daran.</p></div>
           <div><b>02</b><p>Dein Minecraft- und Discord-Name ist korrekt.</p></div>
           <div><b>03</b><p>Du antwortest freundlich und ehrlich auf Fragen.</p></div>
         </div>
-        <p class="hint">Die Prüfung dauert in der Regel 24–48 Stunden.</p>
+        <p class="hint">Die Prüfung dauert in der Regel 20–30 Minuten.</p>
       </aside>
 
       <form id="applicationForm">
@@ -80,7 +80,7 @@
           <input type="checkbox" name="rulesAccepted" required>
           <span>Ich habe die Serverregeln gelesen und werde sie einhalten.</span>
         </label>
-        <button class="submit" type="submit">Whitelist-Bewerbung abschicken <span>↗</span></button>
+        <button class="submit" type="submit">Bewerbung abschicken <span>↗</span></button>
         <p id="formMessage" role="status"></p>
       </form>
     </section>
@@ -98,7 +98,10 @@
         <p class="section-number">ADMIN BEREICH</p>
         <h1>Login</h1>
         <label>Admin-Passwort
-          <input type="password" name="password" required autofocus>
+          <span class="password-field">
+            <input type="password" name="password" required autofocus>
+            <button type="button" class="password-toggle" aria-label="Passwort anzeigen" aria-pressed="false">👁</button>
+          </span>
         </label>
         <button class="submit" type="submit">Anmelden <span>↗</span></button>
         <p id="loginMessage"></p>
@@ -108,10 +111,16 @@
         <h1>Passwort erstellen</h1>
         <p class="admin-setup-copy">Die Projektleitung legt hier das persönliche Admin-Passwort fest. Mindestens 12 Zeichen.</p>
         <label>Neues Passwort
-          <input type="password" name="password" minlength="12" required autofocus>
+          <span class="password-field">
+            <input type="password" name="password" minlength="12" required autofocus>
+            <button type="button" class="password-toggle" aria-label="Passwort anzeigen" aria-pressed="false">👁</button>
+          </span>
         </label>
         <label>Passwort bestätigen
-          <input type="password" name="confirmation" minlength="12" required>
+          <span class="password-field">
+            <input type="password" name="confirmation" minlength="12" required>
+            <button type="button" class="password-toggle" aria-label="Passwort anzeigen" aria-pressed="false">👁</button>
+          </span>
         </label>
         <button class="submit" type="submit">Passwort einrichten <span>↗</span></button>
         <p id="setupMessage"></p>
@@ -122,7 +131,35 @@
         <div><p class="section-number">WHITELIST</p><h1>Bewerbungen</h1></div>
         <button id="refreshAdmin" type="button">Aktualisieren</button>
       </header>
+      <section id="dashboardStats" class="dashboard-stats"></section>
+      <nav class="dashboard-tabs" aria-label="Dashboard-Bereiche">
+        <button type="button" class="active" data-dashboard-tab="whitelist">Whitelist-Bewerbungen</button>
+        <button type="button" data-dashboard-tab="tickets">Tickets</button>
+        <button type="button" data-dashboard-tab="applications">Discord-Bewerbungen</button>
+        <button type="button" data-dashboard-tab="verifications">Verifizierungen</button>
+        <button type="button" data-dashboard-tab="claims">Claims</button>
+        <button type="button" data-dashboard-tab="actions">Aufgaben</button>
+        <button type="button" data-dashboard-tab="announcements">Ankündigungen</button>
+        <button type="button" data-dashboard-tab="settings">Server &amp; Einstellungen</button>
+      </nav>
       <section id="applicationList" class="admin-list"></section>
+      <section id="dashboardData" class="dashboard-data" hidden></section>
+      <section id="settingsPanel" class="settings-panel" hidden>
+        <section class="server-control">
+          <div>
+            <p class="section-number">SERVER STATUS</p>
+            <strong id="currentServerStatus">Wird geladen…</strong>
+          </div>
+          <div class="server-control-actions">
+            <button type="button" data-server-status="online">Online</button>
+            <button type="button" data-server-status="offline">Offline</button>
+            <button type="button" data-server-status="maintenance">Wartung</button>
+            <button type="button" data-server-status="restart" class="danger">Neustart</button>
+          </div>
+          <p id="serverStatusMessage" role="status"></p>
+        </section>
+        <form id="settingsForm"></form>
+      </section>
     </main>
   </dialog>
   <script src="/app.js"></script>

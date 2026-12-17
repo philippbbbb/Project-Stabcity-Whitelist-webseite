@@ -57,3 +57,14 @@ setInterval(refreshStatus, 30000);
 const adminDialog = document.querySelector("#adminDialog");
 document.querySelector("#adminOpen").addEventListener("click", () => adminDialog.showModal());
 document.querySelector("#adminClose").addEventListener("click", () => adminDialog.close());
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest(".password-toggle");
+  if (!button) return;
+  const input = button.closest(".password-field")?.querySelector("input");
+  if (!input) return;
+  const showPassword = input.type === "password";
+  input.type = showPassword ? "text" : "password";
+  button.setAttribute("aria-pressed", String(showPassword));
+  button.setAttribute("aria-label", showPassword ? "Passwort verbergen" : "Passwort anzeigen");
+});

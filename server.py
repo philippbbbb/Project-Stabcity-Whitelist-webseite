@@ -7,6 +7,8 @@ import socket
 import sqlite3
 import struct
 import threading
+import urllib.request
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -17,6 +19,8 @@ BASE_DIR = Path(__file__).resolve().parent
 
 def load_env_file():
     env_file = BASE_DIR / ".env"
+    if not env_file.exists():
+        env_file = BASE_DIR.parent / ".env"
     if not env_file.exists():
         return
     for raw_line in env_file.read_text(encoding="utf-8").splitlines():
@@ -32,7 +36,9 @@ def load_env_file():
 load_env_file()
 STATIC_DIR = BASE_DIR / "static"
 DB_PATH = Path(os.getenv("WHITELIST_DB", BASE_DIR / "whitelist.db"))
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
+ADMIN_PASSWORD = os.getenv("WHITELIST_ADMIN_PASSWORD") or os.getenv("ADMIN_PASSWORD")
+BOT_API_URL = os.getenv("WHITELIST_BOT_API_URL") or os.getenv("DASHBOARD_API_URL", "").rstrip("/")
+BOT_API_SECRET = os.getenv("WHITELIST_BOT_API_SECRET") or os.getenv("DASHBOARD_API_SECRET", "")
 MINECRAFT_HOST = os.getenv("MINECRAFT_HOST", "mc.example.com")
 MINECRAFT_PORT = int(os.getenv("MINECRAFT_PORT", "25565"))
 RCON_HOST = os.getenv("RCON_HOST", MINECRAFT_HOST)
@@ -102,6 +108,27 @@ def minecraft_status():
             return {"online": True, "host": MINECRAFT_HOST, "port": MINECRAFT_PORT}
     except OSError:
         return {"online": False, "host": MINECRAFT_HOST, "port": MINECRAFT_PORT}
+
+
+def bot_request(path, method="GET", payload=None, admin_password=None):
+    if not BOT_API_URL:
+        raise RuntimeError("BOT_API_URL ist nicht konfiguriert.")
+    body = json.dumps(payload or {}).encode("utf-8") if method != "GET" else None
+    headers = {"Accept": "application/json"}
+    if BOT_API_SECRET:
+        headers["X-Dashboard-Secret"] = BOT_API_SECRET
+    if admin_password:
+        headers["X-Whitelist-Admin-Password"] = admin_password
+    request = urllib.request.Request(
+        BOT_API_URL + path,
+        data=body,
+        headers=headers,
+        method=method,
+    )
+    if body is not None:
+        request.add_header("Content-Type", "application/json")
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read().decode("utf-8"))
 
 
 def rcon_packet(packet_id, packet_type, payload):
@@ -218,9 +245,38 @@ class Handler(BaseHTTPRequestHandler):
             if not self.require_admin():
                 self.send_json(401, {"error": "Nicht angemeldet."})
                 return
-            with db() as con:
-                rows = con.execute("SELECT * FROM applications ORDER BY created_at DESC").fetchall()
-            self.send_json(200, [dict(row) for row in rows])
+            try:
+                result = bot_request(
+                    "/whitelist/admin/applications",
+                    admin_password=ADMIN_PASSWORD,
+                )
+                self.send_json(200, result["applications"])
+            except (OSError, urllib.error.URLError, RuntimeError, json.JSONDecodeError) as error:
+                self.send_json(502, {"error": f"Bot-Verbindung fehlgeschlagen: {error}"})
+        elif path == "/api/admin/dashboard":
+            if not self.require_admin():
+                self.send_json(401, {"error": "Nicht angemeldet."})
+                return
+            try:
+                self.send_json(200, bot_request("/dashboard/state"))
+            except (OSError, urllib.error.URLError, RuntimeError, json.JSONDecodeError) as error:
+                self.send_json(502, {"error": f"Bot-Dashboard konnte nicht geladen werden: {error}"})
+        elif path == "/api/admin/settings":
+            if not self.require_admin():
+                self.send_json(401, {"error": "Nicht angemeldet."})
+                return
+            try:
+                self.send_json(200, bot_request("/dashboard/settings", admin_password=ADMIN_PASSWORD))
+            except (OSError, urllib.error.URLError, RuntimeError, json.JSONDecodeError) as error:
+                self.send_json(502, {"error": f"Einstellungen konnten nicht geladen werden: {error}"})
+        elif path == "/api/admin/server-status":
+            if not self.require_admin():
+                self.send_json(401, {"error": "Nicht angemeldet."})
+                return
+            try:
+                self.send_json(200, bot_request("/dashboard/server/status", admin_password=ADMIN_PASSWORD))
+            except (OSError, urllib.error.URLError, RuntimeError, json.JSONDecodeError) as error:
+                self.send_json(502, {"error": f"Serverstatus konnte nicht geladen werden: {error}"})
         else:
             self.send_error(404)
 
@@ -244,12 +300,66 @@ class Handler(BaseHTTPRequestHandler):
             if not data.get("rulesAccepted"):
                 self.send_json(400, {"error": "Bitte bestätige die Serverregeln."})
                 return
-            with db() as con:
-                con.execute(
-                    "INSERT INTO applications (minecraft_name, discord_name, reason, playstyle, rules_accepted) VALUES (?, ?, ?, ?, 1)",
-                    (minecraft_name, discord_name, reason, str(data.get("playstyle", "")).strip()),
-                )
+            if BOT_API_URL:
+                try:
+                    bot_request(
+                        "/whitelist/applications",
+                        method="POST",
+                        payload={
+                            "minecraft_name": minecraft_name,
+                            "discord_name": discord_name,
+                            "reason": reason,
+                            "playstyle": str(data.get("playstyle", "")).strip(),
+                            "rules_accepted": True,
+                        },
+                    )
+                except (OSError, urllib.error.URLError, RuntimeError) as error:
+                    self.send_json(502, {"error": f"Die Bewerbung konnte nicht an den Discord-Bot übertragen werden: {error}"})
+                    return
+            else:
+                with db() as con:
+                    con.execute(
+                        "INSERT INTO applications (minecraft_name, discord_name, reason, playstyle, rules_accepted) VALUES (?, ?, ?, ?, 1)",
+                        (minecraft_name, discord_name, reason, str(data.get("playstyle", "")).strip()),
+                    )
             self.send_json(201, {"ok": True, "message": "Bewerbung eingereicht. Wir melden uns über Discord."})
+            return
+        if path == "/api/admin/settings":
+            if not self.require_admin() or not self.require_csrf(data):
+                self.send_json(403, {"error": "Nicht angemeldet oder ungültiges CSRF-Token."})
+                return
+            try:
+                result = bot_request(
+                    "/dashboard/settings",
+                    method="POST",
+                    payload={key: value for key, value in data.items() if key != "csrf"},
+                    admin_password=ADMIN_PASSWORD,
+                )
+                self.send_json(200, result)
+            except (OSError, urllib.error.URLError, RuntimeError, json.JSONDecodeError) as error:
+                self.send_json(502, {"error": f"Einstellungen konnten nicht gespeichert werden: {error}"})
+            return
+        if path == "/api/admin/server-status":
+            if not self.require_admin() or not self.require_csrf(data):
+                self.send_json(403, {"error": "Nicht angemeldet oder ungültiges CSRF-Token."})
+                return
+            try:
+                result = bot_request(
+                    "/dashboard/server/status",
+                    method="POST",
+                    payload={"status": data.get("status")},
+                    admin_password=ADMIN_PASSWORD,
+                )
+                self.send_json(200, result)
+            except urllib.error.HTTPError as error:
+                try:
+                    body = json.loads(error.read().decode("utf-8"))
+                    message = body.get("message", str(error))
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    message = str(error)
+                self.send_json(error.code, {"error": message})
+            except (OSError, urllib.error.URLError, RuntimeError, json.JSONDecodeError) as error:
+                self.send_json(502, {"error": f"Serverstatus konnte nicht geändert werden: {error}"})
             return
         if path == "/api/admin/setup":
             if ADMIN_PASSWORD:
